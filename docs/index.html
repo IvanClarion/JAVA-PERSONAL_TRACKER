@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Expense Tracker — Web Edition</title>
+    <meta name="description" content="Personal Expense Tracker Web Edition for GitHub Pages — track daily expenses with live Philippine Peso calculations, category filters, and local storage persistence.">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-shell">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-title-group">
+                <div class="title-row">
+                    <h1>Personal Expense Tracker</h1>
+                    <span class="edition-badge">Web Edition</span>
+                </div>
+                <p class="subtitle">Track daily expenses with automatic total calculations — saved locally in your browser</p>
+            </div>
+            <div class="header-actions">
+                <button type="button" id="btnExportCsv" class="btn btn-outline" title="Download expenses as CSV">
+                    Export CSV
+                </button>
+                <button type="button" id="btnExportSql" class="btn btn-outline" title="Download MySQL INSERT statements for personal_expense_db">
+                    Export SQL
+                </button>
+                <button type="button" id="btnResetDemo" class="btn btn-ghost" title="Restore sample expenses from mysqlschema.sql">
+                    Reset Sample Data
+                </button>
+            </div>
+        </header>
+
+        <!-- KPI Summary Cards -->
+        <section class="summary-grid" aria-label="Expense Summary">
+            <div class="summary-card">
+                <span class="summary-label">Filtered Grand Total</span>
+                <strong id="kpiGrandTotal" class="summary-value summary-value-primary">₱0.00</strong>
+                <span id="kpiFilterHint" class="summary-meta">All categories</span>
+            </div>
+            <div class="summary-card">
+                <span class="summary-label">Total Records</span>
+                <strong id="kpiRecordCount" class="summary-value">0</strong>
+                <span id="kpiTotalItems" class="summary-meta">0 total items</span>
+            </div>
+            <div class="summary-card">
+                <span class="summary-label">Top Category</span>
+                <strong id="kpiTopCategory" class="summary-value">—</strong>
+                <span id="kpiTopCategoryAmount" class="summary-meta">₱0.00 spent</span>
+            </div>
+            <div class="summary-card summary-card-breakdown">
+                <div class="breakdown-header">
+                    <span class="summary-label">Category Share</span>
+                    <span id="kpiAvgExpense" class="summary-meta">Avg: ₱0.00</span>
+                </div>
+                <div id="categoryBar" class="category-bar" aria-label="Spending distribution by category"></div>
+                <div id="categoryLegend" class="category-legend"></div>
+            </div>
+        </section>
+
+        <!-- Main 2-Column Workspace -->
+        <main class="workspace">
+            <!-- Left Form Card -->
+            <section class="card form-card" aria-labelledby="formHeading">
+                <div class="card-header">
+                    <h2 id="formHeading">Expense Details</h2>
+                    <span id="editingBadge" class="editing-badge hidden">Editing #0</span>
+                </div>
+
+                <form id="expenseForm" novalidate>
+                    <div class="form-group">
+                        <label for="txtProductName">Product Name</label>
+                        <input
+                            type="text"
+                            id="txtProductName"
+                            name="product_name"
+                            maxlength="100"
+                            placeholder="e.g. Iced Coffee"
+                            autocomplete="off"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cmbCategory">Category</label>
+                        <select id="cmbCategory" name="category">
+                            <option value="Food">Food</option>
+                            <option value="Transport">Transport</option>
+                            <option value="Bills">Bills</option>
+                            <option value="Groceries">Groceries</option>
+                            <option value="Personal">Personal</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+
+                    <div class="form-row-two">
+                        <div class="form-group">
+                            <label for="txtCostPrice">Cost Price (₱)</label>
+                            <input
+                                type="text"
+                                id="txtCostPrice"
+                                name="cost_price"
+                                inputmode="decimal"
+                                placeholder="0.00"
+                                autocomplete="off"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="txtQuantity">Quantity</label>
+                            <div class="quantity-stepper">
+                                <button type="button" id="btnQtyMinus" class="stepper-btn" aria-label="Decrease quantity">−</button>
+                                <input
+                                    type="text"
+                                    id="txtQuantity"
+                                    name="quantity"
+                                    inputmode="numeric"
+                                    value="1"
+                                    autocomplete="off"
+                                    required
+                                >
+                                <button type="button" id="btnQtyPlus" class="stepper-btn" aria-label="Increase quantity">+</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="txtDate">Expense Date</label>
+                        <input
+                            type="date"
+                            id="txtDate"
+                            name="expense_date"
+                            required
+                        >
+                    </div>
+
+                    <!-- Live Preview Box -->
+                    <div class="preview-box" aria-live="polite">
+                        <span class="preview-label">Calculated Total (Price × Qty)</span>
+                        <strong id="lblLivePreview" class="preview-value">₱0.00</strong>
+                    </div>
+
+                    <p id="formError" class="form-error hidden" role="alert"></p>
+
+                    <!-- Action Buttons (2x2 Grid matching Desktop App) -->
+                    <div class="button-grid">
+                        <button type="submit" id="btnAdd" class="btn btn-primary">Add</button>
+                        <button type="button" id="btnUpdate" class="btn btn-teal" disabled>Update</button>
+                        <button type="button" id="btnDelete" class="btn btn-danger" disabled>Delete</button>
+                        <button type="button" id="btnClear" class="btn btn-secondary">Clear</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Right Table Card -->
+            <section class="card table-card" aria-labelledby="tableHeading">
+                <div class="table-toolbar">
+                    <h2 id="tableHeading">Expense Records</h2>
+                    <div class="toolbar-controls">
+                        <input
+                            type="search"
+                            id="txtSearch"
+                            class="search-input"
+                            placeholder="Search product..."
+                            aria-label="Search expenses by product name"
+                        >
+                        <div class="filter-group">
+                            <label for="cmbFilterCategory">Category:</label>
+                            <select id="cmbFilterCategory" aria-label="Filter by category">
+                                <option value="All">All</option>
+                                <option value="Food">Food</option>
+                                <option value="Transport">Transport</option>
+                                <option value="Bills">Bills</option>
+                                <option value="Groceries">Groceries</option>
+                                <option value="Personal">Personal</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table id="expenseTable">
+                        <thead>
+                            <tr>
+                                <th class="col-center">ID</th>
+                                <th>Product Name</th>
+                                <th>Category</th>
+                                <th class="col-right">Cost Price</th>
+                                <th class="col-center">Qty</th>
+                                <th class="col-right">Total Cost</th>
+                                <th class="col-center">Date</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expenseTableBody"></tbody>
+                    </table>
+                    <div id="emptyState" class="empty-state hidden">
+                        <p class="empty-title">No expense records found</p>
+                        <p class="empty-subtitle">Add a new expense on the left or change your category filter.</p>
+                    </div>
+                </div>
+
+                <div class="table-footer">
+                    <span class="table-hint">Click any row to edit or delete</span>
+                    <strong id="lblGrandTotal" class="grand-total">Grand Total: ₱0.00</strong>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-card">
+            <h3 id="modalTitle">Confirm Delete</h3>
+            <p id="modalMessage">Are you sure you want to delete this expense?</p>
+            <div class="modal-actions">
+                <button type="button" id="btnModalCancel" class="btn btn-secondary">Cancel</button>
+                <button type="button" id="btnModalConfirm" class="btn btn-danger">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
